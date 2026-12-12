@@ -52,6 +52,22 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
+      - name: Set increasing Android version code
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          path = Path("android/app/build.gradle")
+          content = path.read_text()
+          content, count = re.subn(r"(?m)^(\\s*versionCode\\s+)\\d+\\s*$", lambda m: m.group(1) + os.environ["VERSION_CODE"], content)
+          if count != 1:
+              raise SystemExit(f"Expected exactly one versionCode in {path}, found {count}")
+          path.write_text(content)
+          print("Android versionCode:", os.environ["VERSION_CODE"])
+          PY
+
       - name: Generate Android launcher icon from the in-app M
         run: |
           sudo apt-get update
