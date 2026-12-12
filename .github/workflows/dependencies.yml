@@ -15,45 +15,53 @@ jobs:
   lock-and-audit:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          persist-credentials: true
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --location --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" \
+            -o /tmp/merolico-source.tar.gz
+          tar -xzf /tmp/merolico-source.tar.gz --strip-components=1
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
-      - name: Generate deterministic lockfile
-        run: npm install --package-lock-only --ignore-scripts
+      - name: Generate lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
-      - name: Apply non-breaking security fixes
+      - name: Apply compatible security updates
         run: npm audit fix --package-lock-only --ignore-scripts
 
       - name: Install exactly from lockfile
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Verify web build
+      - name: Verify production build
         run: npm run build
 
-      - name: Run full dependency audit
+      - name: Run dependency security audit
         id: audit
         continue-on-error: true
         run: npm audit --json > npm-audit.json
 
-      - name: Commit package lock
+      - name: Save package-lock.json to main
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if git diff --cached --quiet; then
-            echo "package-lock.json is already current."
+          CONTENT="$(base64 -w 0 package-lock.json)"
+          EXISTING_SHA="$(gh api "repos/$GITHUB_REPOSITORY/contents/package-lock.json?ref=main" --jq .sha 2>/dev/null || true)"
+          if [ -n "$EXISTING_SHA" ]; then
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/package-lock.json" \
+              -f message="Add reproducible npm lockfile and compatible dependency fixes" \
+              -f content="$CONTENT" -f branch=main -f sha="$EXISTING_SHA"
           else
-            git commit -m "Add reproducible npm lockfile and patched dependencies"
-            git push
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/package-lock.json" \
+              -f message="Add reproducible npm lockfile and compatible dependency fixes" \
+              -f content="$CONTENT" -f branch=main
           fi
 
       - name: Upload audit report
@@ -68,5 +76,5 @@ jobs:
       - name: Fail if vulnerabilities remain
         if: steps.audit.outcome == 'failure'
         run: |
-          echo "::error::npm audit still reports vulnerabilities. Review the merolico-npm-audit artifact before further dependency changes."
+          echo "::error::The build and lockfile were saved, but npm audit still reports vulnerabilities. Review the merolico-npm-audit artifact."
           exit 1
