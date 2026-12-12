@@ -7,9 +7,10 @@ on:
     paths:
       - "src/**"
       - "index.html"
-      - "package.json"
+      - "package-lock.json"
       - "capacitor.config.ts"
       - ".github/workflows/android.yml"
+      - ".github/workflows/dependencies.yml"
 
 permissions:
   contents: read
@@ -43,7 +44,7 @@ jobs:
           java-version: "17"
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build web application
         run: npm run build
