@@ -1,0 +1,71 @@
+name: Merolico Dependency Lock and Security Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - ".github/workflows/dependencies.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  lock-and-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Generate deterministic lockfile
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Apply non-breaking security fixes
+        run: npm audit fix --package-lock-only --ignore-scripts
+
+      - name: Install exactly from lockfile
+        run: npm ci --ignore-scripts
+
+      - name: Verify web build
+        run: npm run build
+
+      - name: Run full dependency audit
+        id: audit
+        continue-on-error: true
+        run: npm audit --json > npm-audit.json
+
+      - name: Commit package lock
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "package-lock.json is already current."
+          else
+            git commit -m "Add reproducible npm lockfile and patched dependencies"
+            git push
+          fi
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: merolico-npm-audit
+          path: npm-audit.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Fail if vulnerabilities remain
+        if: steps.audit.outcome == 'failure'
+        run: |
+          echo "::error::npm audit still reports vulnerabilities. Review the merolico-npm-audit artifact before further dependency changes."
+          exit 1
