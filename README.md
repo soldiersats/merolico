@@ -11,12 +11,14 @@ Esta primera entrega incluye:
 - Portada y feed visual con orden cronológico.
 - Búsqueda y filtros por categoría.
 - Tarjetas de publicaciones y guardado visual de favoritos.
-- Modal inicial de publicación.
+- Registro e inicio de sesión con Supabase Auth, cierre de sesión y sincronización del perfil.
+- Publicación real para usuarios autenticados, con hasta 5 fotos JPG/PNG/WEBP de 5 MB cada una.
+- Subida de archivos a `merolico-media`; los anuncios pasan de borrador a publicados después de completar las fotos.
 - Feed conectado a Supabase: consulta anuncios publicados, perfiles y fotos, ordenados por fecha descendente.
-- Actualización automática del feed ante cambios en publicaciones y archivos multimedia.
+- Actualización del feed cuando se publica un anuncio.
 - Bucket público `merolico-media` existente para imágenes y vídeos.
 
-**Estado de los datos:** actualmente la base de datos no contiene publicaciones publicadas, por lo que el feed aparecerá vacío hasta que alguien publique. La lectura del feed ya está conectada; el formulario de publicación, la autenticación, los favoritos persistentes y la mensajería aún están pendientes. El feed usa el cliente público y las políticas RLS existentes.
+**Estado de los datos:** actualmente la base de datos no contiene publicaciones publicadas, por lo que el feed aparecerá vacío hasta que alguien publique. El registro, inicio de sesión y flujo de publicación ya están implementados en el código. Falta probar el flujo completo con una cuenta real y verificar el build en GitHub Actions o en un entorno local. El feed usa el cliente público y las políticas RLS existentes.
 
 ## Requisitos
 
@@ -54,8 +56,7 @@ Nunca pongas una clave `service_role` o una clave secreta en variables `VITE_*` 
 
 ## Próximas fases
 
-1. Activar registro/inicio de sesión y creación automática del perfil.
-2. Implementar publicación con fotos en `merolico-media`.
-3. Persistir reacciones y favoritos.
-4. Añadir comentarios y mensajería.
-5. Preparar PWA, despliegue web y empaquetado Android.
+1. Probar registro, confirmación de correo, publicación y subida de fotos con una cuenta real.
+2. Persistir reacciones y favoritos.
+3. Añadir comentarios y mensajería.
+4. Preparar PWA, despliegue web y empaquetado Android.
