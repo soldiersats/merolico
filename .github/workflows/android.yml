@@ -15,7 +15,7 @@ on:
       - ".github/workflows/dependencies.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -101,3 +101,14 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish APK as a stable download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: android-${{ github.run_number }}
+        run: |
+          gh release create "$TAG_NAME" android/app/build/outputs/apk/debug/app-debug.apk#Merolico.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Merolico Android ${{ github.run_number }}" \
+            --notes "Instalador Android de Merolico. Descarga el archivo Merolico.apk." \
+            --latest
