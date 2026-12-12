@@ -61,7 +61,7 @@ export default function App(){
    context.drawImage(bitmap,sx,sy,side,side,0,0,1200,1200);bitmap.close();
    const blob:Blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("No se pudo guardar el recorte.")),file.type==="image/png"?"image/png":"image/jpeg",0.92));
    const extension=file.type==="image/png"?".png":".jpg";
-   const cropped=new File([blob],file.name.replace(/\\.[^.]+$/,"")+ "-recortada"+extension,{type:blob.type,lastModified:Date.now()});
+   const cropped=new File([blob],file.name.replace(/\.[^.]+$/,"")+ "-recortada"+extension,{type:blob.type,lastModified:Date.now()});
    setSelectedFiles(old=>old.map((item,index)=>index===cropIndex?cropped:item));setCropIndex(null);
   }catch(e){setPublishError(e instanceof Error?e.message:"No se pudo recortar la foto.");}
  }
