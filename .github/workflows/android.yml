@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "public/**"
       - "index.html"
       - "package-lock.json"
       - "capacitor.config.ts"
@@ -54,6 +55,15 @@ jobs:
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
+
+      - name: Generate Android launcher icon from the in-app M
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          mkdir -p resources
+          rsvg-convert -w 1024 -h 1024 public/merolico-icon.svg > resources/icon.png
+          cp resources/icon.png resources/splash.png
+          npx --yes @capacitor/assets generate --android --assetPath resources
 
       - name: Build debug APK
         working-directory: android
