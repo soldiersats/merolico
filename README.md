@@ -12,7 +12,7 @@ Esta primera entrega incluye:
 - Búsqueda y filtros por categoría.
 - Tarjetas de publicaciones con reacciones persistentes.
 - Registro e inicio de sesión con Supabase Auth, cierre de sesión y sincronización del perfil.
-- Publicación real para usuarios autenticados, con hasta 5 fotos JPG/PNG/WEBP de 5 MB cada una.\n- Reacciones persistentes, comentarios públicos y mensajería privada entre comprador y vendedor.
+- Publicación real para usuarios autenticados, con hasta 5 archivos JPG/PNG/WEBP o vídeo MP4, de hasta 10 MB cada uno.\n- Reacciones persistentes, comentarios públicos y mensajería privada entre comprador y vendedor.
 - Subida de archivos a `merolico-media`; los anuncios pasan de borrador a publicados después de completar las fotos.
 - Feed conectado a Supabase: consulta anuncios publicados, perfiles y fotos, ordenados por fecha descendente.
 - Actualización del feed cuando se publica un anuncio.
