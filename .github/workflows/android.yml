@@ -22,8 +22,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - name: Download source archive
+        run: |
+          curl --fail --location --retry 3 \
+            "https://api.github.com/repos/soldiersats/merolico/tarball/${GITHUB_SHA}" \
+            -o /tmp/merolico-source.tar.gz
+          tar -xzf /tmp/merolico-source.tar.gz --strip-components=1
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
