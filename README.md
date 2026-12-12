@@ -10,15 +10,15 @@ Esta primera entrega incluye:
 - Aplicación web responsive con React, TypeScript y Vite.
 - Portada y feed visual con orden cronológico.
 - Búsqueda y filtros por categoría.
-- Tarjetas de publicaciones y guardado visual de favoritos.
+- Tarjetas de publicaciones con reacciones persistentes.
 - Registro e inicio de sesión con Supabase Auth, cierre de sesión y sincronización del perfil.
-- Publicación real para usuarios autenticados, con hasta 5 fotos JPG/PNG/WEBP de 5 MB cada una.
+- Publicación real para usuarios autenticados, con hasta 5 fotos JPG/PNG/WEBP de 5 MB cada una.\n- Reacciones persistentes, comentarios públicos y mensajería privada entre comprador y vendedor.
 - Subida de archivos a `merolico-media`; los anuncios pasan de borrador a publicados después de completar las fotos.
 - Feed conectado a Supabase: consulta anuncios publicados, perfiles y fotos, ordenados por fecha descendente.
 - Actualización del feed cuando se publica un anuncio.
 - Bucket público `merolico-media` existente para imágenes y vídeos.
 
-**Estado de los datos:** actualmente la base de datos no contiene publicaciones publicadas, por lo que el feed aparecerá vacío hasta que alguien publique. El registro, inicio de sesión y flujo de publicación ya están implementados en el código. Falta probar el flujo completo con una cuenta real y verificar el build en GitHub Actions o en un entorno local. El feed usa el cliente público y las políticas RLS existentes.
+**Estado de los datos:** actualmente la base de datos no contiene publicaciones publicadas, por lo que el feed aparecerá vacío hasta que alguien publique. El registro, publicación, reacciones, comentarios y mensajería están implementados en el código. Falta probarlos con dos cuentas reales y confirmar la compilación en GitHub Actions o en un entorno local. El feed usa el cliente público y las políticas RLS existentes.
 
 ## Requisitos
 
