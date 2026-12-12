@@ -22,16 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - name: Download source archive
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          curl --fail --location --retry 3 \\
-            -H "Authorization: Bearer $GH_TOKEN" \\
-            -H "Accept: application/vnd.github+json" \\
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" \\
-            -o /tmp/merolico-source.tar.gz
-          tar -xzf /tmp/merolico-source.tar.gz --strip-components=1
+      - name: Check out repository
+        uses: actions/checkout@v4
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
