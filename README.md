@@ -12,9 +12,11 @@ Esta primera entrega incluye:
 - Búsqueda y filtros por categoría.
 - Tarjetas de publicaciones y guardado visual de favoritos.
 - Modal inicial de publicación.
-- Cliente Supabase preparado para configurarse mediante variables de entorno.
+- Feed conectado a Supabase: consulta anuncios publicados, perfiles y fotos, ordenados por fecha descendente.
+- Actualización automática del feed ante cambios en publicaciones y archivos multimedia.
+- Bucket público `merolico-media` existente para imágenes y vídeos.
 
-**Importante:** los anuncios visibles ahora son datos de demostración. El formulario, los favoritos, los perfiles, el inicio de sesión y la mensajería todavía no guardan datos reales. El esquema y las políticas RLS de la base de datos ya se han inspeccionado; la conexión funcional del feed y la publicación será el siguiente paso.
+**Estado de los datos:** actualmente la base de datos no contiene publicaciones publicadas, por lo que el feed aparecerá vacío hasta que alguien publique. La lectura del feed ya está conectada; el formulario de publicación, la autenticación, los favoritos persistentes y la mensajería aún están pendientes. El feed usa el cliente público y las políticas RLS existentes.
 
 ## Requisitos
 
@@ -52,8 +54,8 @@ Nunca pongas una clave `service_role` o una clave secreta en variables `VITE_*` 
 
 ## Próximas fases
 
-1. Conectar el feed público a `listings`, `profiles` y `listing_media`.
-2. Activar autenticación y perfiles públicos.
-3. Implementar publicación con fotos y feed ordenado por fecha.
-4. Añadir comentarios, reacciones y mensajería.
-5. Preparar PWA y empaquetado Android.
+1. Activar registro/inicio de sesión y creación automática del perfil.
+2. Implementar publicación con fotos en `merolico-media`.
+3. Persistir reacciones y favoritos.
+4. Añadir comentarios y mensajería.
+5. Preparar PWA, despliegue web y empaquetado Android.
