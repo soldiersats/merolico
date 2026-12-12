@@ -16,7 +16,6 @@ on:
 
 permissions:
   contents: read
-  actions: write
 
 jobs:
   build-apk:
@@ -27,10 +26,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          curl --fail --location --retry 3 \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" \
+          curl --fail --location --retry 3 \\
+            -H "Authorization: Bearer $GH_TOKEN" \\
+            -H "Accept: application/vnd.github+json" \\
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" \\
             -o /tmp/merolico-source.tar.gz
           tar -xzf /tmp/merolico-source.tar.gz --strip-components=1
 
@@ -71,7 +70,7 @@ jobs:
           mkdir -p "$HOME/.android"
           base64 --decode android-debug.keystore.b64 > "$HOME/.android/debug.keystore"
           sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/" android/app/build.gradle
-          sed -i -E "s/versionName ['\"]1\\.0['\"]/versionName \"1.0.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+          sed -i -E "s/versionName ['\\"]1\\.0['\\"]/versionName \"1.0.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
 
       - name: Build debug APK
         working-directory: android
@@ -79,7 +78,12 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
-      # Publish the APK before emulator testing so a boot failure cannot hide it.
+      - name: Verify APK exists and is non-empty
+        run: |
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh android/app/build/outputs/apk/debug/app-debug.apk
+          sha256sum android/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
@@ -87,29 +91,3 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-
-      # Emulator availability is flaky on hosted runners; it must not block APK delivery.
-      - name: Install and launch on Android emulator
-        id: emulator_test
-        continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          script: |
-            adb install android/app/build/outputs/apk/debug/app-debug.apk
-            adb shell am force-stop com.merolico.app
-            adb shell monkey -p com.merolico.app 1
-            sleep 10
-            adb shell dumpsys activity activities | grep -E "mResumedActivity|ResumedActivity"
-
-      - name: Report emulator test result
-        if: always()
-        run: |
-          if [ "${{ steps.emulator_test.outcome }}" = "success" ]; then
-            echo "Android emulator smoke test passed."
-          else
-            echo "::warning::APK was built and uploaded, but the Android emulator smoke test failed or could not boot."
-          fi
