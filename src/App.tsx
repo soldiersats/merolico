@@ -1,166 +1,35 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, Plus, MapPin, Heart, MessageCircle, SlidersHorizontal, Menu, X, Camera, UserRound, ArrowUpRight, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Search, Plus, MapPin, Heart, MessageCircle, SlidersHorizontal, Menu, X, UserRound, ArrowUpRight, RefreshCw, LogOut, ImagePlus } from "lucide-react";
+import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
-type Listing = {
-  id: string;
-  user_id: string;
-  title: string;
-  description: string | null;
-  price: number | null;
-  currency: string;
-  category: string | null;
-  item_condition: string | null;
-  location: string | null;
-  city: string | null;
-  country: string | null;
-  created_at: string;
-  seller: string;
-  avatarUrl: string | null;
-  imageUrl: string | null;
-};
+type Listing = { id:string; user_id:string; title:string; description:string|null; price:number|null; currency:string; category:string|null; location:string|null; city:string|null; country:string|null; created_at:string; seller:string; avatarUrl:string|null; imageUrl:string|null };
+const categories = ["Todo","Tecnología","Hogar","Moda","Vehículos","Deportes","Otros"];
+const tones = ["lavender","sand","blue","mint","peach","slate"];
+const MAX_IMAGES = 5, MAX_FILE_SIZE = 5 * 1024 * 1024;
+function timeAgo(v:string){const m=Math.max(0,Math.floor((Date.now()-new Date(v).getTime())/60000));if(m<1)return "Ahora";if(m<60)return "Hace "+m+" min";const h=Math.floor(m/60);if(h<24)return "Hace "+h+" h";const d=Math.floor(h/24);return d<30?"Hace "+d+" d":new Date(v).toLocaleDateString("es");}
+function money(p:number|null,c:string){if(p===null)return "Consultar";try{return new Intl.NumberFormat("es",{style:"currency",currency:c||"USD",maximumFractionDigits:2}).format(p);}catch{return p+" "+c;}}
+function friendlyError(m:string){if(/Invalid login credentials/i.test(m))return "Correo o contraseña incorrectos.";if(/User already registered/i.test(m))return "Ese correo ya tiene una cuenta. Inicia sesión.";if(/Email not confirmed/i.test(m))return "Confirma tu correo desde el mensaje que te enviamos.";return m;}
 
-const categories = ["Todo", "Tecnología", "Hogar", "Moda", "Vehículos", "Deportes", "Otros"];
-const tones = ["lavender", "sand", "blue", "mint", "peach", "slate"];
-
-function timeAgo(value: string) {
-  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
-  if (minutes < 1) return "Ahora";
-  if (minutes < 60) return `Hace ${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Hace ${hours} h`;
-  const days = Math.floor(hours / 24);
-  return days < 30 ? `Hace ${days} d` : new Date(value).toLocaleDateString("es");
-}
-
-function money(price: number | null, currency: string) {
-  if (price === null) return "Consultar";
-  try {
-    return new Intl.NumberFormat("es", { style: "currency", currency: currency || "USD", maximumFractionDigits: 2 }).format(price);
-  } catch {
-    return `${price} ${currency || "USD"}`;
-  }
-}
-
-export default function App() {
-  const [activeCategory, setActiveCategory] = useState("Todo");
-  const [search, setSearch] = useState("");
-  const [showPublish, setShowPublish] = useState(false);
-  const [mobileMenu, setMobileMenu] = useState(false);
-  const [liked, setLiked] = useState<string[]>([]);
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const loadListings = useCallback(async () => {
-    if (!supabase) {
-      setError("Falta configurar la conexión con Supabase.");
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError("");
-    const { data: rows, error: listingsError } = await supabase
-      .from("listings")
-      .select("id,user_id,title,description,price,currency,category,item_condition,location,city,country,created_at")
-      .eq("status", "published")
-      .order("created_at", { ascending: false })
-      .limit(60);
-
-    if (listingsError) {
-      setError("No se pudieron cargar las publicaciones. " + listingsError.message);
-      setListings([]);
-      setLoading(false);
-      return;
-    }
-
-    const source = rows ?? [];
-    if (source.length === 0) {
-      setListings([]);
-      setLoading(false);
-      return;
-    }
-
-    const userIds = [...new Set(source.map((item) => item.user_id))];
-    const listingIds = source.map((item) => item.id);
-    const [{ data: profiles }, { data: media }] = await Promise.all([
-      supabase.from("profiles").select("id,username,full_name,avatar_url").in("id", userIds),
-      supabase.from("listing_media").select("listing_id,storage_path,media_type,sort_order").in("listing_id", listingIds).eq("media_type", "image").order("sort_order", { ascending: true }),
-    ]);
-
-    const profileMap = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
-    const mediaMap = new Map<string, string>();
-    for (const file of media ?? []) {
-      if (!mediaMap.has(file.listing_id)) {
-        const { data } = supabase.storage.from("merolico-media").getPublicUrl(file.storage_path);
-        mediaMap.set(file.listing_id, data.publicUrl);
-      }
-    }
-
-    setListings(source.map((item, index) => {
-      const profile = profileMap.get(item.user_id);
-      return {
-        ...item,
-        seller: profile?.full_name || (profile?.username ? `@${profile.username}` : "Usuario de Merolico"),
-        avatarUrl: profile?.avatar_url ?? null,
-        imageUrl: mediaMap.get(item.id) ?? null,
-      };
-    }));
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    void loadListings();
-    if (!supabase) return;
-    const channel = supabase
-      .channel("public-listings-feed")
-      .on("postgres_changes", { event: "*", schema: "public", table: "listings" }, () => void loadListings())
-      .on("postgres_changes", { event: "*", schema: "public", table: "listing_media" }, () => void loadListings())
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [loadListings]);
-
-  const filteredListings = useMemo(() => listings.filter((item) => {
-    const matchesCategory = activeCategory === "Todo" || item.category?.toLowerCase() === activeCategory.toLowerCase();
-    const query = search.trim().toLowerCase();
-    const haystack = [item.title, item.description ?? "", item.location ?? "", item.city ?? "", item.country ?? "", item.category ?? ""].join(" ").toLowerCase();
-    return matchesCategory && (!query || haystack.includes(query));
-  }), [activeCategory, listings, search]);
-
-  return (
-    <div className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="#" aria-label="Merolico inicio"><span className="brand-mark">M</span><span>merolico<span className="brand-dot">.</span><small>Compra, vende y descubre.</small></span></a>
-        <div className="search-wrap"><Search size={18}/><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="¿Qué estás buscando?" aria-label="Buscar publicaciones"/><button className="filter-button" aria-label="Filtros"><SlidersHorizontal size={17}/></button></div>
-        <nav className={mobileMenu ? "nav-links open" : "nav-links"}><a className="nav-active" href="#feed">Explorar</a><a href="#how">Cómo funciona</a><button className="login-button" onClick={() => alert("El inicio de sesión se activa en la siguiente fase.")}><UserRound size={17}/> Entrar</button></nav>
-        <button className="mobile-menu" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Abrir menú">{mobileMenu ? <X/> : <Menu/>}</button>
-      </header>
-
-      <main>
-        <section className="hero">
-          <div className="hero-copy"><span className="eyebrow"><span className="pulse"/> EL MERCADO DE TODOS</span><h1>Lo que buscas.<br/><em>Alguien lo vende.</em></h1><p>Descubre cosas increíbles cerca de ti. Publica lo que ya no necesitas y encuentra tu próxima oportunidad.</p><div className="hero-actions"><button className="primary-button" onClick={() => setShowPublish(true)}><Plus size={18}/> Publicar gratis</button><a className="text-link" href="#feed">Explorar publicaciones <ArrowUpRight size={16}/></a></div></div>
-          <div className="hero-art"><div className="art-circle circle-one"/><div className="art-circle circle-two"/><div className="floating-card card-top"><span>✨</span><div><b>Nuevas oportunidades</b><small>Todos los días</small></div></div><div className="market-illustration"><div className="market-bag">🛍️</div><div className="market-box">📦</div><div className="market-plant">🌿</div></div><div className="floating-card card-bottom"><span className="online-dot"/><div><b>Tu comunidad vende</b><small>Personas reales, cosas reales</small></div></div></div>
-        </section>
-
-        <section className="feed-section" id="feed">
-          <div className="section-heading"><div><span className="eyebrow">EL MERCADO ESTÁ VIVO</span><h2>Recién publicado<span>.</span></h2><p>Lo último que la comunidad está ofreciendo.</p></div><div className="feed-tools"><span className="sort-label"><span className="online-dot"/> Ordenado por fecha</span><button className="refresh-button" onClick={() => void loadListings()} disabled={loading} aria-label="Actualizar publicaciones"><RefreshCw size={15}/> Actualizar</button></div></div>
-          <div className="category-row">{categories.map((category) => <button key={category} className={activeCategory === category ? "category-chip selected" : "category-chip"} onClick={() => setActiveCategory(category)}>{category}</button>)}</div>
-          {loading && <div className="empty-state">Cargando las publicaciones más recientes…</div>}
-          {!loading && error && <div className="empty-state error-state">{error}<button className="retry-button" onClick={() => void loadListings()}>Reintentar</button></div>}
-          {!loading && !error && <div className="listing-grid">{filteredListings.map((item, index) => <article className="listing-card" key={item.id}>
-            <div className={`listing-image ${tones[index % tones.length]}`}>{item.imageUrl ? <img className="listing-photo" src={item.imageUrl} alt={item.title}/> : <span className="listing-emoji">📦</span>}<button className={liked.includes(item.id) ? "like-button liked" : "like-button"} onClick={() => setLiked((old) => old.includes(item.id) ? old.filter((id) => id !== item.id) : [...old, item.id])} aria-label="Guardar publicación"><Heart size={18} fill={liked.includes(item.id) ? "currentColor" : "none"}/></button><span className="fresh-tag">Publicado</span></div>
-            <div className="listing-info"><div className="listing-meta"><span>{item.category || "Otros"}</span><span>{timeAgo(item.created_at)}</span></div><h3>{item.title}</h3><strong className="price">{money(item.price, item.currency)}</strong>{item.description && <p className="listing-description">{item.description}</p>}<div className="seller-row"><span className="avatar">{item.avatarUrl ? <img src={item.avatarUrl} alt=""/> : item.seller.slice(0, 1).toUpperCase()}</span><span>{item.seller}</span><span className="location"><MapPin size={13}/>{item.city || item.location || item.country || "Ubicación no indicada"}</span></div><button className="contact-button" onClick={() => alert("La mensajería se habilitará al activar las cuentas.")}><MessageCircle size={16}/> Contactar</button></div>
-          </article>)}</div>}
-          {!loading && !error && filteredListings.length === 0 && <div className="empty-state">{listings.length === 0 ? "Todavía no hay publicaciones. ¡Sé la primera persona en publicar!" : "No encontramos publicaciones. Prueba otra búsqueda o categoría."}</div>}
-        </section>
-
-        <section className="join-banner" id="how"><div><span className="eyebrow">TU ESPACIO, TUS REGLAS</span><h2>Todos tenemos algo<br/>que ofrecer.</h2><p>No necesitas una tienda ni un negocio. Solo algo que quieras vender.</p></div><button className="light-button" onClick={() => setShowPublish(true)}><Plus size={18}/> Empieza a publicar</button><span className="banner-spark">✳</span></section>
-      </main>
-
-      <footer><a className="brand footer-brand" href="#"><span className="brand-mark">M</span><span>merolico<span className="brand-dot">.</span><small>Compra, vende y descubre.</small></span></a><span>Un mercado abierto para todos.</span><span>© 2026 Merolico</span></footer>
-
-      {showPublish && <div className="modal-backdrop" onClick={() => setShowPublish(false)}><div className="publish-modal" onClick={(e) => e.stopPropagation()}><button className="modal-close" onClick={() => setShowPublish(false)} aria-label="Cerrar"><X/></button><span className="eyebrow">COMPARTE CON LA COMUNIDAD</span><h2>Publica algo para vender</h2><p>La publicación estará disponible al activar tu cuenta. El feed ya consulta los anuncios reales de Merolico.</p><div className="upload-placeholder"><Camera size={25}/><span>Fotos del producto</span><small>Podrás añadir varias imágenes</small></div><label>Nombre del producto<input placeholder="Ej. Bicicleta en buen estado" disabled/></label><label>Precio<input placeholder="0.00" disabled/></label><label>Descripción<textarea placeholder="Cuéntale a la comunidad sobre lo que vendes..." disabled/></label><button className="primary-button full-button" disabled>Próximamente: publicar</button></div></div>}
-      <div className="connection-note">{isSupabaseConfigured ? "Conectado a Supabase · feed en vivo" : "Falta configurar las variables de Supabase"}</div>
-    </div>
-  );
+export default function App(){
+ const [activeCategory,setActiveCategory]=useState("Todo"),[search,setSearch]=useState(""),[showPublish,setShowPublish]=useState(false),[showAuth,setShowAuth]=useState(false),[authMode,setAuthMode]=useState<"login"|"signup">("login"),[mobileMenu,setMobileMenu]=useState(false),[liked,setLiked]=useState<string[]>([]),[listings,setListings]=useState<Listing[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[session,setSession]=useState<Session|null>(null),[authBusy,setAuthBusy]=useState(false),[authMessage,setAuthMessage]=useState(""),[publishBusy,setPublishBusy]=useState(false),[publishError,setPublishError]=useState(""),[publishSuccess,setPublishSuccess]=useState(""),[selectedFiles,setSelectedFiles]=useState<File[]>([]);
+ const ensureProfile=useCallback(async(id:string,email:string|undefined,name?:string)=>{if(!supabase)return;const {data,error}=await supabase.from("profiles").select("id,full_name").eq("id",id).maybeSingle();if(error)throw error;if(!data){const {error:e}=await supabase.from("profiles").insert({id,full_name:name?.trim()||email?.split("@")[0]||"Usuario"});if(e&&e.code!=="23505")throw e;}else if(!data.full_name&&name?.trim()){const {error:e}=await supabase.from("profiles").update({full_name:name.trim()}).eq("id",id);if(e)throw e;}},[]);
+ const loadListings=useCallback(async()=>{if(!supabase){setError("Falta configurar Supabase.");setLoading(false);return;}setLoading(true);setError("");const {data:rows,error:e}=await supabase.from("listings").select("id,user_id,title,description,price,currency,category,location,city,country,created_at").eq("status","published").order("created_at",{ascending:false}).limit(60);if(e){setError(e.message);setListings([]);setLoading(false);return;}const src=rows??[];if(!src.length){setListings([]);setLoading(false);return;}const ids=[...new Set(src.map(x=>x.user_id))],lids=src.map(x=>x.id);const [{data:profiles},{data:media}]=await Promise.all([supabase.from("profiles").select("id,username,full_name,avatar_url").in("id",ids),supabase.from("listing_media").select("listing_id,storage_path,sort_order").in("listing_id",lids).eq("media_type","image").order("sort_order")]);const pm=new Map((profiles??[]).map(p=>[p.id,p])),im=new Map<string,string>();for(const f of media??[]){if(!im.has(f.listing_id))im.set(f.listing_id,supabase.storage.from("merolico-media").getPublicUrl(f.storage_path).data.publicUrl);}setListings(src.map(x=>{const p=pm.get(x.user_id);return {...x,seller:p?.full_name||(p?.username?"@"+p.username:"Usuario de Merolico"),avatarUrl:p?.avatar_url??null,imageUrl:im.get(x.id)??null};}));setLoading(false);},[]);
+ useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>setSession(data.session));const {data:l}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>l.subscription.unsubscribe();},[]);
+ useEffect(()=>{if(session?.user)void ensureProfile(session.user.id,session.user.email,session.user.user_metadata?.full_name as string|undefined).catch(e=>console.error(e));},[session?.user?.id,ensureProfile]);
+ useEffect(()=>{void loadListings();if(!supabase)return;const ch=supabase.channel("public-listings-feed").on("postgres_changes",{event:"*",schema:"public",table:"listings"},()=>void loadListings()).on("postgres_changes",{event:"*",schema:"public",table:"listing_media"},()=>void loadListings()).subscribe();return()=>{void supabase.removeChannel(ch);};},[loadListings]);
+ const filtered=useMemo(()=>listings.filter(x=>(activeCategory==="Todo"||x.category?.toLowerCase()===activeCategory.toLowerCase())&&[x.title,x.description??"",x.location??"",x.city??"",x.country??"",x.category??""].join(" ").toLowerCase().includes(search.trim().toLowerCase())),[activeCategory,listings,search]);
+ async function authSubmit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!supabase)return;const f=new FormData(e.currentTarget),email=String(f.get("email")||"").trim().toLowerCase(),password=String(f.get("password")||""),name=String(f.get("fullName")||"").trim();setAuthBusy(true);setAuthMessage("");try{if(authMode==="signup"){if(name.length<2)throw Error("Escribe tu nombre.");if(password.length<8)throw Error("La contraseña debe tener al menos 8 caracteres.");const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:name}}});if(error)throw error;if(data.session){await ensureProfile(data.user.id,email,name);setShowAuth(false);}else setAuthMessage("Cuenta creada. Revisa tu correo y confirma la dirección antes de iniciar sesión.");}else{const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;if(data.user)await ensureProfile(data.user.id,email,data.user.user_metadata?.full_name as string|undefined);setShowAuth(false);}}catch(x){setAuthMessage(friendlyError(x instanceof Error?x.message:"No se pudo completar el acceso."));}finally{setAuthBusy(false);}}
+ async function signOut(){if(!supabase)return;const {error}=await supabase.auth.signOut();if(error)setError(error.message);else setSession(null);}
+ function openPublish(){if(!session){setAuthMode("signup");setAuthMessage("Crea una cuenta o inicia sesión para publicar.");setShowAuth(true);return;}setPublishError("");setPublishSuccess("");setSelectedFiles([]);setShowPublish(true);}
+ async function publish(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!supabase||!session?.user){setPublishError("Inicia sesión para publicar.");return;}const f=new FormData(e.currentTarget),title=String(f.get("title")||"").trim(),description=String(f.get("description")||"").trim(),pt=String(f.get("price")||"").trim(),price=pt===""?null:Number(pt),category=String(f.get("category")||"Otros"),currency=String(f.get("currency")||"USD"),location=String(f.get("location")||"").trim();if(title.length<3||title.length>160){setPublishError("El título debe tener entre 3 y 160 caracteres.");return;}if(price!==null&&(!Number.isFinite(price)||price<0)){setPublishError("Precio inválido.");return;}if(selectedFiles.length>MAX_IMAGES){setPublishError("Máximo 5 fotos.");return;}for(const file of selectedFiles){if(!["image/jpeg","image/png","image/webp"].includes(file.type)){setPublishError("Solo JPG, PNG o WEBP.");return;}if(file.size>MAX_FILE_SIZE){setPublishError("Cada foto debe pesar máximo 5 MB.");return;}}setPublishBusy(true);setPublishError("");let listingId:string|null=null;try{const {data:item,error}=await supabase.from("listings").insert({user_id:session.user.id,title,description:description||null,price,currency,category,location:location||null,status:"draft"}).select("id").single();if(error)throw error;listingId=item.id;for(let i=0;i<selectedFiles.length;i++){const file=selectedFiles[i],ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp",path=session.user.id+"/"+item.id+"/"+crypto.randomUUID()+"."+ext;const {error:up}=await supabase.storage.from("merolico-media").upload(path,file,{contentType:file.type,upsert:false});if(up)throw up;const {error:me}=await supabase.from("listing_media").insert({listing_id:item.id,user_id:session.user.id,storage_path:path,media_type:"image",sort_order:i});if(me)throw me;}const {error:pe}=await supabase.from("listings").update({status:"published"}).eq("id",item.id).eq("user_id",session.user.id);if(pe)throw pe;setPublishSuccess("¡Tu publicación ya está visible para todos!");await loadListings();window.setTimeout(()=>{setShowPublish(false);setPublishSuccess("");},1000);}catch(x){setPublishError(friendlyError(x instanceof Error?x.message:"No se pudo publicar.")+(listingId?" El anuncio quedó como borrador.":""));}finally{setPublishBusy(false);}}
+ return <div className="app-shell">
+ <header className="topbar"><a className="brand" href="#"><span className="brand-mark">M</span><span>merolico<span className="brand-dot">.</span><small>Compra, vende y descubre.</small></span></a><div className="search-wrap"><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="¿Qué estás buscando?"/><button className="filter-button" aria-label="Filtros"><SlidersHorizontal size={17}/></button></div><nav className={mobileMenu?"nav-links open":"nav-links"}><a className="nav-active" href="#feed">Explorar</a><a href="#how">Cómo funciona</a>{session?<><span className="signed-user"><UserRound size={15}/>{session.user.email}</span><button className="login-button" onClick={()=>void signOut()}><LogOut size={16}/> Salir</button></>:<button className="login-button" onClick={()=>{setAuthMode("login");setAuthMessage("");setShowAuth(true);}}><UserRound size={17}/> Entrar</button>}</nav><button className="mobile-menu" onClick={()=>setMobileMenu(!mobileMenu)} aria-label="Abrir menú">{mobileMenu?<X/>:<Menu/>}</button></header>
+ <main><section className="hero"><div className="hero-copy"><span className="eyebrow"><span className="pulse"/> EL MERCADO DE TODOS</span><h1>Lo que buscas.<br/><em>Alguien lo vende.</em></h1><p>Descubre cosas increíbles cerca de ti. Publica lo que ya no necesitas y encuentra tu próxima oportunidad.</p><div className="hero-actions"><button className="primary-button" onClick={openPublish}><Plus size={18}/> Publicar gratis</button><a className="text-link" href="#feed">Explorar publicaciones <ArrowUpRight size={16}/></a></div></div><div className="hero-art"><div className="art-circle circle-one"/><div className="art-circle circle-two"/><div className="floating-card card-top"><span>✨</span><div><b>Nuevas oportunidades</b><small>Todos los días</small></div></div><div className="market-illustration"><div className="market-bag">🛍️</div><div className="market-box">📦</div><div className="market-plant">🌿</div></div><div className="floating-card card-bottom"><span className="online-dot"/><div><b>Tu comunidad vende</b><small>Personas reales, cosas reales</small></div></div></div></section>
+ <section className="feed-section" id="feed"><div className="section-heading"><div><span className="eyebrow">EL MERCADO ESTÁ VIVO</span><h2>Recién publicado<span>.</span></h2><p>Lo último que la comunidad está ofreciendo.</p></div><div className="feed-tools"><span className="sort-label"><span className="online-dot"/> Ordenado por fecha</span><button className="refresh-button" onClick={()=>void loadListings()} disabled={loading}><RefreshCw size={15}/> Actualizar</button></div></div><div className="category-row">{categories.map(c=><button key={c} className={activeCategory===c?"category-chip selected":"category-chip"} onClick={()=>setActiveCategory(c)}>{c}</button>)}</div>{loading&&<div className="empty-state">Cargando publicaciones…</div>}{!loading&&error&&<div className="empty-state error-state">{error}<button className="retry-button" onClick={()=>void loadListings()}>Reintentar</button></div>}{!loading&&!error&&<div className="listing-grid">{filtered.map((item,i)=><article className="listing-card" key={item.id}><div className={"listing-image "+tones[i%tones.length]}>{item.imageUrl?<img className="listing-photo" src={item.imageUrl} alt={item.title}/>:<span className="listing-emoji">📦</span>}<button className={liked.includes(item.id)?"like-button liked":"like-button"} onClick={()=>setLiked(old=>old.includes(item.id)?old.filter(id=>id!==item.id):[...old,item.id])} aria-label="Guardar"><Heart size={18}/></button><span className="fresh-tag">Publicado</span></div><div className="listing-info"><div className="listing-meta"><span>{item.category||"Otros"}</span><span>{timeAgo(item.created_at)}</span></div><h3>{item.title}</h3><strong className="price">{money(item.price,item.currency)}</strong>{item.description&&<p className="listing-description">{item.description}</p>}<div className="seller-row"><span className="avatar">{item.avatarUrl?<img src={item.avatarUrl} alt=""/>:item.seller.slice(0,1).toUpperCase()}</span><span>{item.seller}</span><span className="location"><MapPin size={13}/>{item.city||item.location||item.country||"Ubicación no indicada"}</span></div><button className="contact-button" onClick={()=>{if(!session){setAuthMode("login");setShowAuth(true);}else alert("La mensajería se habilitará en la siguiente fase.");}}><MessageCircle size={16}/> Contactar</button></div></article>)}</div>}{!loading&&!error&&filtered.length===0&&<div className="empty-state">{listings.length===0?"Todavía no hay publicaciones. ¡Sé la primera persona en publicar!":"No encontramos publicaciones."}</div>}</section>
+ <section className="join-banner" id="how"><div><span className="eyebrow">TU ESPACIO, TUS REGLAS</span><h2>Todos tenemos algo<br/>que ofrecer.</h2><p>No necesitas una tienda ni un negocio. Solo algo que quieras vender.</p></div><button className="light-button" onClick={openPublish}><Plus size={18}/> Empieza a publicar</button><span className="banner-spark">✳</span></section></main>
+ <footer><a className="brand footer-brand" href="#"><span className="brand-mark">M</span><span>merolico<span className="brand-dot">.</span><small>Compra, vende y descubre.</small></span></a><span>Un mercado abierto para todos.</span><span>© 2026 Merolico</span></footer>
+ {showAuth&&<div className="modal-backdrop" onClick={()=>!authBusy&&setShowAuth(false)}><div className="publish-modal auth-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setShowAuth(false)}><X/></button><span className="eyebrow">BIENVENIDO A MEROLICO</span><h2>{authMode==="signup"?"Crea tu cuenta":"Entra a tu cuenta"}</h2><p>Una cuenta gratuita te permite publicar y contactar vendedores.</p><div className="auth-tabs"><button className={authMode==="login"?"active":""} onClick={()=>{setAuthMode("login");setAuthMessage("");}}>Iniciar sesión</button><button className={authMode==="signup"?"active":""} onClick={()=>{setAuthMode("signup");setAuthMessage("");}}>Crear cuenta</button></div><form onSubmit={authSubmit}>{authMode==="signup"&&<label>Tu nombre<input name="fullName" autoComplete="name" required minLength={2}/></label>}<label>Correo electrónico<input name="email" type="email" autoComplete="email" required/></label><label>Contraseña<input name="password" type="password" autoComplete={authMode==="signup"?"new-password":"current-password"} required minLength={8}/></label>{authMessage&&<p className="form-feedback">{authMessage}</p>}<button className="primary-button full-button" disabled={authBusy}>{authBusy?"Un momento…":authMode==="signup"?"Crear mi cuenta":"Entrar"}</button></form></div></div>}
+ {showPublish&&<div className="modal-backdrop" onClick={()=>!publishBusy&&setShowPublish(false)}><div className="publish-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setShowPublish(false)}><X/></button><span className="eyebrow">COMPARTE CON LA COMUNIDAD</span><h2>Publica algo para vender</h2><p>Cualquier persona puede publicar. No necesitas tener un negocio.</p><form onSubmit={publish}><label>Fotos <span className="field-hint">(hasta 5 · JPG, PNG o WEBP · 5 MB c/u)</span><span className="file-picker"><ImagePlus size={22}/><span>{selectedFiles.length?selectedFiles.length+" foto(s) seleccionada(s)":"Seleccionar fotos"}</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e=>setSelectedFiles(Array.from(e.target.files??[]).slice(0,MAX_IMAGES))}/></span></label>{selectedFiles.length>0&&<div className="selected-files">{selectedFiles.map((file,i)=><span key={file.name+i}>{file.name}<button type="button" onClick={()=>setSelectedFiles(old=>old.filter((_,j)=>j!==i))}>×</button></span>)}</div>}<label>Nombre del producto<input name="title" required minLength={3} maxLength={160} placeholder="Ej. Bicicleta en buen estado"/></label><div className="form-two"><label>Precio<input name="price" type="number" min="0" step="0.01" placeholder="Opcional"/></label><label>Moneda<select name="currency" defaultValue="USD"><option>USD</option><option>EUR</option><option>CUP</option><option>MXN</option></select></label></div><label>Categoría<select name="category" defaultValue="Otros">{categories.filter(c=>c!=="Todo").map(c=><option key={c}>{c}</option>)}</select></label><label>Ubicación<input name="location" placeholder="Ciudad, zona o barrio"/></label><label>Descripción<textarea name="description" maxLength={3000} placeholder="Cuéntale a la comunidad sobre lo que vendes…"/></label>{publishError&&<p className="form-feedback error">{publishError}</p>}{publishSuccess&&<p className="form-feedback success">{publishSuccess}</p>}<button className="primary-button full-button" disabled={publishBusy}>{publishBusy?"Publicando…":"Publicar gratis"}</button></form></div></div>}
+ <div className="connection-note">{isSupabaseConfigured?"Conectado a Supabase":"Falta configurar Supabase"}</div></div>;
 }
