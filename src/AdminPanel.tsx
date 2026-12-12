@@ -3,7 +3,7 @@ import { supabase } from "./lib/supabase";
 import { X, Search, Shield, Users, Flag, History, Ban, Unlock, RefreshCw } from "lucide-react";
 
 type AdminUser = { id:string; email:string|null; username:string|null; full_name:string|null; created_at:string; banned_until:string|null };
-type Report = { id:string; reason:string; details:string|null; status:string; created_at:string; target_user_id:string|null; target_listing_id:string|null; reporter:any; target:any };
+type Report = { id:string; reason:string; details:string|null; status:string; created_at:string; target_user_id:string|null; target_listing_id:string|null; reporter_id:string|null; reporter:any; target:any };
 type Action = { id:string; action:string; reason:string; created_at:string; target_user_id:string|null; metadata:any };
 type Tab = "users"|"reports"|"history";
 
