@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { supabase } from "./lib/supabase";
 import { X, Search, Shield, Users, Flag, History, Ban, Unlock, RefreshCw } from "lucide-react";
 
@@ -35,7 +35,7 @@ export default function AdminPanel({ onClose }: { onClose:()=>void }) {
     const reason=window.prompt(action==="ban"?"Motivo del bloqueo:":"Motivo del desbloqueo:");
     if(!reason||reason.trim().length<3)return;
     setBusy(true);setMessage("");
-    try{const data=await invoke({body:{action,target_user_id:user.id,username:user.username,reason}});setMessage(data.message||"Acción realizada.");await load();}
+    try{const data=await invoke({action,target_user_id:user.id,username:user.username,reason});setMessage(data.message||"Acción realizada.");await load();}
     catch(e){setMessage(e instanceof Error?e.message:"No se pudo completar la acción.");}
     finally{setBusy(false);}
   }
@@ -43,11 +43,11 @@ export default function AdminPanel({ onClose }: { onClose:()=>void }) {
     const reason=window.prompt("Motivo o nota interna (mínimo 3 caracteres):");
     if(!reason||reason.trim().length<3)return;
     setBusy(true);
-    try{await invoke({body:{action:"report_status",report_id:report.id,status,reason}});setMessage("Denuncia actualizada.");await load();}
+    try{await invoke({action:"report_status",report_id:report.id,status,reason});setMessage("Denuncia actualizada.");await load();}
     catch(e){setMessage(e instanceof Error?e.message:"No se pudo actualizar.");}
     finally{setBusy(false);}
   }
-  const panel:React.CSSProperties={position:"fixed",inset:0,zIndex:1000,background:"#f6f7fb",color:"#182033",overflowY:"auto",padding:"18px"};
+  const panel:CSSProperties={position:"fixed",inset:0,zIndex:1000,background:"#f6f7fb",color:"#182033",overflowY:"auto",padding:"18px"};
   const wrap:React.CSSProperties={maxWidth:1050,margin:"0 auto"};
   const btn:React.CSSProperties={border:"1px solid #d9deea",background:"#fff",borderRadius:10,padding:"9px 12px",cursor:"pointer",display:"inline-flex",alignItems:"center",gap:7,color:"#25304a"};
   const card:React.CSSProperties={background:"#fff",border:"1px solid #e4e8f0",borderRadius:14,padding:14,marginTop:10};
