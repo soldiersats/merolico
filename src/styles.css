@@ -18,3 +18,16 @@
 .selected-files{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}.selected-files span{display:flex;align-items:center;gap:7px;max-width:100%;padding:6px 8px;background:#f0f3eb;border-radius:6px;color:#526057;font-size:10px;overflow-wrap:anywhere}.selected-files button{border:0;background:transparent;color:#9c4d45;font-size:16px}
 .form-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:620px){.signed-user{max-width:210px}.form-two{gap:7px}}
+
+.listing-actions{display:flex;gap:8px;margin-top:12px}
+.listing-actions .contact-button,.listing-actions .comment-button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:8px;padding:10px 8px;font-size:11px;font-weight:700}
+.listing-actions .comment-button{border:1px solid #e4e9e1;background:#fff;color:#53624f}
+.listing-actions .contact-button{margin-top:0}
+.like-button{display:flex;align-items:center;gap:4px}.like-count{font-size:10px;font-weight:700}
+.social-modal{max-width:510px}.social-subtitle{color:#79847a;font-size:12px;margin-top:-5px}
+.comment-list,.chat-messages{max-height:330px;overflow:auto;border:1px solid #edf0ea;border-radius:10px;padding:12px;margin:14px 0;background:#fbfcfa}
+.comment-item{padding:10px 2px;border-bottom:1px solid #edf0ea}.comment-item:last-child{border-bottom:0}.comment-item b{font-size:11px;color:#35453a}.comment-item p{font-size:12px;line-height:1.5;margin:5px 0;color:#4e5c52;white-space:pre-wrap;overflow-wrap:anywhere}.comment-item small,.message-bubble small{font-size:9px;color:#929b92}
+.social-form{display:flex;gap:8px;align-items:flex-end}.social-form textarea{flex:1;min-height:55px;max-height:120px;resize:vertical;border:1px solid #e2e8e0;border-radius:8px;padding:10px;font:inherit;font-size:12px}.social-form .primary-button{white-space:nowrap;padding:11px 13px}
+.chat-messages{min-height:190px;display:flex;flex-direction:column;gap:9px}
+.message-bubble{align-self:flex-start;max-width:82%;padding:9px 11px;background:#f0f3eb;border-radius:10px 10px 10px 3px}.message-bubble.own{align-self:flex-end;background:#eaf0d8;border-radius:10px 10px 3px 10px}.message-bubble p{margin:0 0 4px;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.message-bubble small{display:block;text-align:right}
+@media(max-width:520px){.social-form{flex-direction:column;align-items:stretch}.social-form .primary-button{justify-content:center}.listing-actions{gap:6px}}
