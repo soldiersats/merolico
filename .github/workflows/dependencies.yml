@@ -52,17 +52,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          CONTENT="$(base64 -w 0 package-lock.json)"
           EXISTING_SHA="$(gh api "repos/$GITHUB_REPOSITORY/contents/package-lock.json?ref=main" --jq .sha 2>/dev/null || true)"
-          if [ -n "$EXISTING_SHA" ]; then
-            gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/package-lock.json" \
-              -f message="Add reproducible npm lockfile and compatible dependency fixes" \
-              -f content="$CONTENT" -f branch=main -f sha="$EXISTING_SHA"
-          else
-            gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/package-lock.json" \
-              -f message="Add reproducible npm lockfile and compatible dependency fixes" \
-              -f content="$CONTENT" -f branch=main
-          fi
+          export EXISTING_SHA
+          node -e 'const fs=require("fs"); const p={message:"Add reproducible npm lockfile and compatible dependency fixes",content:fs.readFileSync("package-lock.json").toString("base64"),branch:"main"}; if(process.env.EXISTING_SHA) p.sha=process.env.EXISTING_SHA; fs.writeFileSync("/tmp/package-lock-payload.json",JSON.stringify(p));'
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/package-lock.json" --input /tmp/package-lock-payload.json
 
       - name: Upload audit report
         if: always()
