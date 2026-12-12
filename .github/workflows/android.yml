@@ -46,7 +46,7 @@ jobs:
           java-version: "17"
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Build web application
         run: npm run build
@@ -65,6 +65,13 @@ jobs:
           rsvg-convert -w 1024 -h 1024 public/merolico-icon.svg > resources/icon.png
           cp resources/icon.png resources/splash.png
           npx --yes @capacitor/assets generate --android --assetPath resources
+
+      - name: Configure stable Android debug signing key and version
+        run: |
+          mkdir -p "$HOME/.android"
+          base64 --decode android-debug.keystore.b64 > "$HOME/.android/debug.keystore"
+          sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/" android/app/build.gradle
+          sed -i -E "s/versionName ['\"]1\\.0['\"]/versionName \"1.0.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
 
       - name: Build debug APK
         working-directory: android
