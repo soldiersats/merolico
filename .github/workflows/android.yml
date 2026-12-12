@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "package.json"
       - "public/**"
       - "index.html"
       - "package-lock.json"
