@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Search, Plus, MapPin, Heart, MessageCircle, SlidersHorizontal, Menu, X, UserRound, ArrowUpRight, RefreshCw, LogOut, ImagePlus, Send, ShieldCheck, Flag, Pencil, Eye, Trash2, Sun, Moon, Share2, Crop, Download } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
+import { Share } from "@capacitor/share";
 import AdminPanel from "./AdminPanel";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
@@ -65,7 +66,7 @@ export default function App(){
    setSelectedFiles(old=>old.map((item,index)=>index===cropIndex?cropped:item));setCropIndex(null);
   }catch(e){setPublishError(e instanceof Error?e.message:"No se pudo recortar la foto.");}
  }
- async function shareApp(){const url=window.location.origin;const data={title:"Merolico",text:"Compra, vende y descubre en Merolico.",url};try{if(navigator.share)await navigator.share(data);else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);setPublishSuccess("Enlace de Merolico copiado para compartir.");window.setTimeout(()=>setPublishSuccess(""),2500);}else window.prompt("Copia el enlace de Merolico:",url);}catch(e){if(!(e instanceof Error&&e.name==="AbortError")){try{await navigator.clipboard.writeText(url);setPublishSuccess("Enlace copiado.");window.setTimeout(()=>setPublishSuccess(""),2500);}catch{window.prompt("Copia el enlace de Merolico:",url);}}}}
+ async function shareApp(){const url=window.location.origin;try{await Share.share({title:"Merolico",text:"Compra, vende y descubre en Merolico.",url,dialogTitle:"Compartir Merolico"});}catch(e){if(e instanceof Error&&e.name==="AbortError")return;try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);setPublishSuccess("Enlace de Merolico copiado.");window.setTimeout(()=>setPublishSuccess(""),3000);}else window.prompt("Copia el enlace de Merolico:",url);}catch{window.prompt("Copia el enlace de Merolico:",url);}}}
  async function deleteListing(item:Listing){
   if(!supabase||!session?.user)return;
   if(item.user_id!==session.user.id){setError("Solo puedes eliminar tus propias publicaciones.");return;}
